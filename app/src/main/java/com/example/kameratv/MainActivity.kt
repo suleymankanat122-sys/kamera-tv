@@ -40,7 +40,8 @@ fun App() {
     Surface(Modifier.fillMaxSize(), color = Color.Black) {
         val full = cams.find { it.id == fullId }
         if (full != null) {
-            FullScreen(cams, full, onChange = { fullId = it.id }, onBack = { fullId = null })
+            FullScreen(cams, full, active = editing == null && !adding,
+                onChange = { fullId = it.id }, onEdit = { editing = full }, onBack = { fullId = null })
         } else {
             Grid(cams, onOpen = { fullId = it.id }, onEdit = { editing = it }, onAdd = { adding = true })
         }
@@ -114,10 +115,10 @@ fun AddTile(onAdd: () -> Unit) {
 }
 
 @Composable
-fun FullScreen(cams: List<Camera>, current: Camera, onChange: (Camera) -> Unit, onBack: () -> Unit) {
+fun FullScreen(cams: List<Camera>, current: Camera, active: Boolean, onChange: (Camera) -> Unit, onEdit: () -> Unit, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val fr = remember { FocusRequester() }
-    LaunchedEffect(Unit) { fr.requestFocus() }
+    LaunchedEffect(active) { if (active) fr.requestFocus() }
     val idx = cams.indexOf(current)
     Box(
         Modifier.fillMaxSize()
@@ -126,15 +127,17 @@ fun FullScreen(cams: List<Camera>, current: Camera, onChange: (Camera) -> Unit, 
                 when (e.nativeKeyEvent.keyCode) {
                     KeyEvent.KEYCODE_DPAD_RIGHT -> { onChange(cams[(idx + 1) % cams.size]); true }
                     KeyEvent.KEYCODE_DPAD_LEFT -> { onChange(cams[(idx - 1 + cams.size) % cams.size]); true }
+                    // OK tuşu = bu kamerayı düzenle
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { if (e.nativeKeyEvent.repeatCount == 0) onEdit(); true }
                     else -> false
                 }
             }
             .focusRequester(fr)
             .focusable()
     ) {
-        CameraPlayer(current.mainUrl, Modifier.fillMaxSize()) // tam ekranda ana akış
+        CameraPlayer(current.mainUrl, Modifier.fillMaxSize())
         Text(
-            current.name, color = Color.White,
+            current.name + "   (OK: düzenle  ◀ ▶: diğer kamera  Geri: çık)", color = Color.White,
             modifier = Modifier.align(Alignment.TopStart).background(Color(0x99000000)).padding(8.dp)
         )
     }
